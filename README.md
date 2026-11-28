@@ -1,14 +1,22 @@
 # sp-avslagsdager
 
-Domeneapp for avslagsdager i sykepenger. Saksbehandler vurderer oppholdskravet (folketrygdloven § 8-9) for enkeltdager fra Speil, og appen lagrer vurderingene.
+Domeneapp for avslagsdager i sykepenger. Saksbehandler vurderer oppholdskravet (folketrygdloven § 8-9) for enkeltdager i Speil, og appen lagrer vurderingene.
 
-Appen svarer på behovet `Avslagsdager` fra Spleis med avslagsdagene i beregningsperioden og et varsel for hver yrkesaktivitet som har dager der oppholdskravet må vurderes. Den henter søknadene bak behovet fra Spedisjon og lagrer oppholdene utenfor EØS som søknadene oppgir. Hvert svar lagres som et grunnlag for løpende vilkår. Spesialist og Speil henter grunnlaget med ID-en fra Spleis, for å sperre godkjenning og vise dagene i dagoversikten.
+## Hva appen gjør
 
-## REST-API
+- **Beregning:** Svarer på behovet `Avslagsdager` fra Spleis med avslagsdagene i beregningsperioden. Svaret har også et varsel for hver yrkesaktivitet med dager der oppholdskravet må vurderes. Appen finner slike dager ut fra oppholdene utenfor EØS som personen har oppgitt i søknadene.
+- **Grunnlag:** Hvert svar lagres som et grunnlag for løpende vilkår. Grunnlaget kan hentes over API-et med ID-en fra Spleis.
+- **Vurdering:** Når saksbehandler har vurdert oppholdskravet i Speil, lagrer appen vurderingen og sier fra til Spleis, så den kan beregne på nytt.
 
-Appen bruker REST-rammeverket fra sp-vilkarsproving (`rammeverk/rest`). Endepunktene registreres i `endepunkter()` i `bootstrap/App.kt` og ligger bak Azure AD-autentisering.
+## Integrasjoner
 
-Kallene krever et Azure AD-token med appen som audience og claimene `NAVident` og `oid`. Gruppene i `TILGANG_LES` og `TILGANG_SKRIV` gir tilgang. Begge variablene tar kommaseparerte gruppe-ID-er. Appen slår opp pseudo-ID-en i Valkey-instansen `personpseudoid` og kontrollerer kjernetilgang gjennom tilgangsmaskinen med saksbehandlerens token, vekslet av Texas.
+- **Mottar** behov fra Spleis på rapiden.
+- **Henter** søknadene bak behovet fra Spedisjon.
+- **Svarer** med løsningen på rapiden.
+- **Sender** endrede avslagsdager til Spleis og saksbehandlerens handling til Spesialist på rapiden.
+- **Svarer** på HTTP-kall fra Speil, som lagrer vurderinger og viser saksbehandlerens handlinger. Appen sjekker tilgangen til personen med tilgangsmaskinen.
+
+## Bygge og teste
 
 Med `EKSPONER_OPENAPI=true` eksponerer appen `/api/openapi.json` og Swagger UI på `/api/swagger`.
 
