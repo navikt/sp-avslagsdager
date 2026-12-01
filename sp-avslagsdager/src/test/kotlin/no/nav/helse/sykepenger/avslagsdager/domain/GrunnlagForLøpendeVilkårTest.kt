@@ -191,6 +191,73 @@ internal class GrunnlagForLøpendeVilkårTest {
     }
 
     @Test
+    fun `bare dagene i perioden fra en vurdering som går utover perioden, er med`() {
+        // Given
+        val vurdering = lagVurdering(listOf(4.jan, 5.jan, 6.jan, 7.jan), oppfylt = false)
+
+        // When
+        val grunnlag = utled(lagBehov(periode = Periode(5.jan, 6.jan)), emptyList(), listOf(vurdering))
+
+        // Then
+        assertEquals(listOf(5.jan, 6.jan), grunnlag.vurderteDager.map { it.dato })
+        assertEquals(listOf(5.jan, 6.jan), grunnlag.avslagsdager.map { it.dato })
+    }
+
+    @Test
+    fun `en oppfylt vurdering gir en vurdert dag, men ingen avslagsdag`() {
+        // Given
+        val vurdering = lagVurdering(listOf(5.jan), oppfylt = true)
+
+        // When
+        val grunnlag = utled(lagBehov(), emptyList(), listOf(vurdering))
+
+        // Then
+        assertEquals(listOf(vurdering.vurdertDag(5.jan)), grunnlag.vurderteDager)
+        assertEquals(emptyList(), grunnlag.avslagsdager)
+    }
+
+    @Test
+    fun `de vurderte dagene fra flere vurderinger er sortert på dato`() {
+        // Given
+        val senere = lagVurdering(listOf(10.jan), oppfylt = false)
+        val tidligere = lagVurdering(listOf(2.jan, 1.jan), oppfylt = false)
+
+        // When
+        val grunnlag = utled(lagBehov(), emptyList(), listOf(senere, tidligere))
+
+        // Then
+        assertEquals(listOf(1.jan, 2.jan, 10.jan), grunnlag.vurderteDager.map { it.dato })
+        assertEquals(listOf(1.jan, 2.jan, 10.jan), grunnlag.avslagsdager.map { it.dato })
+    }
+
+    @Test
+    fun `en vurdering som er omgjort for alle dagene sine, gjelder ikke lenger`() {
+        // Given
+        val omgjort = lagVurdering(listOf(5.jan), oppfylt = false, vurdertTidspunkt = kl(12))
+        val omgjøring = lagVurdering(listOf(5.jan), oppfylt = true, vurdertTidspunkt = kl(13))
+
+        // When
+        val grunnlag = utled(lagBehov(), emptyList(), listOf(omgjort, omgjøring))
+
+        // Then
+        assertEquals(listOf(omgjøring.vurdertDag(5.jan)), grunnlag.vurderteDager)
+        assertEquals(emptyList(), grunnlag.avslagsdager)
+    }
+
+    @Test
+    fun `den nyeste vurderingen gjelder uansett rekkefølgen vurderingene kommer i`() {
+        // Given
+        val nyest = lagVurdering(listOf(5.jan), oppfylt = true, vurdertTidspunkt = kl(13))
+        val eldst = lagVurdering(listOf(5.jan), oppfylt = false, vurdertTidspunkt = kl(12))
+
+        // When
+        val grunnlag = utled(lagBehov(), emptyList(), listOf(nyest, eldst))
+
+        // Then
+        assertEquals(listOf(nyest.vurdertDag(5.jan)), grunnlag.vurderteDager)
+    }
+
+    @Test
     fun `samme behov og samme gjeldende vurderinger som det siste grunnlaget gir samme grunnlag`() {
         // Given
         val opphold = lagOppgittUtlandsopphold(a1, utlandsoppholdsperioder = listOf(Periode(5.jan, 6.jan)))
@@ -281,6 +348,8 @@ internal class GrunnlagForLøpendeVilkårTest {
             fom: LocalDate,
             tom: LocalDate,
         ) = dager(fom, tom, "SYKEDAG")
+
+        fun kl(time: Int): Instant = Instant.parse("2026-02-01T%02d:00:00Z".format(time))
 
         fun kilde(opphold: OppgittUtlandsopphold) = Kilde(opphold.meldingsreferanseId, opphold.yrkesaktivitet)
 

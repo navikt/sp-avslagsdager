@@ -18,7 +18,6 @@ import no.nav.helse.sykepenger.avslagsdager.domain.MeldingsreferanseId
 import no.nav.helse.sykepenger.avslagsdager.domain.Periode
 import no.nav.helse.sykepenger.avslagsdager.domain.Sykdomsdag
 import no.nav.helse.sykepenger.avslagsdager.domain.Varsel
-import no.nav.helse.sykepenger.avslagsdager.domain.VurdertDag
 import no.nav.helse.sykepenger.avslagsdager.domain.Yrkesaktivitet
 import no.nav.helse.sykepenger.avslagsdager.domain.YrkesaktivitetIBehov
 import no.nav.helse.sykepenger.avslagsdager.rammeverk.rest.TransaksjonProvider
@@ -30,10 +29,10 @@ import tools.jackson.databind.JsonNode
 import java.util.UUID
 
 /**
- * Svarer Spleis med grunnlaget for løpende vilkår i beregningsperioden (ADR 0023), og med utfallet av den gjeldende
- * vurderingen for hver vurderte dag (ADR 0005). Appen svarer for alle personer, også dem uten vurderinger. Kan en søknad
- * ikke hentes fra Spedisjon, får behovet ikke svar, og Spleis spør på nytt ved neste påminnelse. Andre feil, som at
- * databasen er nede, kastes videre, så meldingen leses på nytt.
+ * Svarer Spleis med grunnlaget for løpende vilkår i beregningsperioden (ADR 0023): ID-en, avslagsdagene og varslene.
+ * Appen svarer for alle personer, også dem uten vurderinger. Kan en søknad ikke hentes fra Spedisjon, får behovet ikke
+ * svar, og Spleis spør på nytt ved neste påminnelse. Andre feil, som at databasen er nede, kastes videre, så meldingen
+ * leses på nytt.
  */
 internal class AvslagsdagerRiver(
     rapidsConnection: RapidsConnection,
@@ -52,7 +51,7 @@ internal class AvslagsdagerRiver(
                     message.requireKey("fødselsnummer")
                     message.require(FOM, JsonNode::asLocalDate)
                     message.require(TOM) { tom -> Periode(message[FOM].asLocalDate(), tom.asLocalDate()) }
-                    message.interestedIn(YRKESAKTIVITETER) { it.yrkesaktiviteter() }
+                    message.require(YRKESAKTIVITETER) { it.yrkesaktiviteter() }
                 }
             }.register(this)
     }
@@ -90,7 +89,6 @@ internal class AvslagsdagerRiver(
                             "grunnlagForLøpendeVilkårId" to grunnlag.id.value,
                             "avslagsdager" to innhold.avslagsdager.map { it.tilLøsning() },
                             "varsler" to innhold.varsler.map { it.tilLøsning() },
-                            "vurderteDager" to innhold.vurderteDager.map { it.tilLøsning() },
                         ),
                 )
             loggInfo(
@@ -98,7 +96,6 @@ internal class AvslagsdagerRiver(
                 "grunnlagForLøpendeVilkårId" to grunnlag.id.toString(),
                 "antallDagerTilVurdering" to innhold.dagerTilVurdering.size.toString(),
                 "antallAvslagsdager" to innhold.avslagsdager.size.toString(),
-                "antallVurderteDager" to innhold.vurderteDager.size.toString(),
             )
             context.publish(packet.toJson())
         }
@@ -114,7 +111,6 @@ internal class AvslagsdagerRiver(
     }
 }
 
-// Et behov uten yrkesaktiviteter har ingen dager som må vurderes
 private fun JsonNode.yrkesaktiviteter() =
     values().map { yrkesaktivitet ->
         YrkesaktivitetIBehov(
@@ -144,13 +140,4 @@ private fun Varsel.tilLøsning() =
         "yrkesaktivitetstype" to yrkesaktivitet.yrkesaktivitetstype,
         "organisasjonsnummer" to yrkesaktivitet.organisasjonsnummer,
         "varselkode" to varselkode.name,
-    )
-
-private fun VurdertDag.tilLøsning() =
-    mapOf(
-        "vurderingId" to vurderingId.value,
-        "vilkår" to vilkår.name,
-        "dato" to dato,
-        "utfall" to utfall.name,
-        "vilkårskoder" to vilkårskoder.map { it.name },
     )
