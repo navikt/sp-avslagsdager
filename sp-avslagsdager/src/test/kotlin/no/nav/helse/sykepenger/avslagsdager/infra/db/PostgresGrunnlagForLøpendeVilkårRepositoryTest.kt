@@ -1,5 +1,7 @@
 package no.nav.helse.sykepenger.avslagsdager.infra.db
 
+import kotliquery.queryOf
+import kotliquery.sessionOf
 import no.nav.helse.sykepenger.avslagsdager.domain.Avslagsdagerbehov
 import no.nav.helse.sykepenger.avslagsdager.domain.Dagtype
 import no.nav.helse.sykepenger.avslagsdager.domain.GrunnlagForLøpendeVilkår
@@ -16,6 +18,7 @@ import no.nav.helse.sykepenger.avslagsdager.domain.UnntakAndreLedd
 import no.nav.helse.sykepenger.avslagsdager.domain.Yrkesaktivitet
 import no.nav.helse.sykepenger.avslagsdager.domain.YrkesaktivitetIBehov
 import no.nav.sykepenger.libs.testing.testdata.lagIdentitetsnummer
+import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -35,6 +38,20 @@ internal class PostgresGrunnlagForLøpendeVilkårRepositoryTest : DatabaseTest()
         // Then
         val hentet = transaksjon { it.grunnlagForLøpendeVilkår.finnSiste(FØDSELSNUMMER, PERIODE) }
         assertEquals(grunnlag.id, hentet?.id)
+        assertEquals(grunnlag.innhold, hentet?.innhold)
+    }
+
+    @Test
+    fun `et grunnlag lagret med varsler kan fortsatt hentes`() {
+        // Given
+        val grunnlag = lagGrunnlag()
+        transaksjon { it.grunnlagForLøpendeVilkår.lagre(grunnlag) }
+        medVarsler(grunnlag.id)
+
+        // When
+        val hentet = transaksjon { it.grunnlagForLøpendeVilkår.finnOrNull(grunnlag.id) }
+
+        // Then
         assertEquals(grunnlag.innhold, hentet?.innhold)
     }
 
@@ -79,6 +96,23 @@ internal class PostgresGrunnlagForLøpendeVilkårRepositoryTest : DatabaseTest()
     @Test
     fun `uten grunnlag for beregningsperioden finnes ikke noe siste grunnlag`() {
         assertNull(transaksjon { it.grunnlagForLøpendeVilkår.finnSiste(FØDSELSNUMMER, PERIODE) })
+    }
+
+    // Grunnlag lagret før navikt/sas-issues#582 har varslene som sp-avslagsdager sendte i løsningen
+    private fun medVarsler(id: GrunnlagForLøpendeVilkårId) {
+        @Language("PostgreSQL")
+        val sql = """update grunnlag_for_lopende_vilkar set grunnlag = grunnlag || cast(:varsler as jsonb) where id = :id"""
+        sessionOf(Database.dataSource).use { session ->
+            session.run(
+                queryOf(
+                    sql,
+                    mapOf(
+                        "id" to id.value,
+                        "varsler" to """{"varsler": [{"yrkesaktivitetstype": "ARBEIDSTAKER", "organisasjonsnummer": "987654321", "varselkode": "RV_SØ_8"}]}""",
+                    ),
+                ).asUpdate,
+            )
+        }
     }
 
     private companion object {

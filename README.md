@@ -4,8 +4,8 @@ Domeneapp for avslagsdager i sykepenger. Saksbehandler vurderer oppholdskravet (
 
 ## Hva appen gjør
 
-- **Beregning:** Svarer på behovet `Avslagsdager` fra Spleis med avslagsdagene i beregningsperioden. Svaret har også et varsel for hver yrkesaktivitet med dager der oppholdskravet må vurderes. Appen finner slike dager ut fra oppholdene utenfor EØS som personen har oppgitt i søknadene.
-- **Grunnlag:** Hvert svar lagres som et grunnlag for løpende vilkår. Grunnlaget kan hentes over API-et med ID-en fra Spleis.
+- **Beregning:** Svarer på behovet `Avslagsdager` fra Spleis med avslagsdagene i beregningsperioden og ID-en til grunnlaget.
+- **Grunnlag:** Hvert svar lagres som et grunnlag for løpende vilkår, med dagene der oppholdskravet må vurderes. Appen finner slike dager ut fra oppholdene utenfor EØS som personen har oppgitt i søknadene. Grunnlaget kan hentes over API-et med ID-en fra Spleis. Spesialist bruker det til å stoppe automatisk godkjenning og legge på varsel.
 - **Vurdering:** Når saksbehandler har vurdert oppholdskravet i Speil, lagrer appen vurderingen og sier fra til Spleis, så den kan beregne på nytt.
 
 ## Integrasjoner

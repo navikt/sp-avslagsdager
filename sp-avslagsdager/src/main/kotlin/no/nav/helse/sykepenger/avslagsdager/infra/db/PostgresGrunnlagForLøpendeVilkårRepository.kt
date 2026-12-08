@@ -18,8 +18,6 @@ import no.nav.helse.sykepenger.avslagsdager.domain.OppholdskravvurderingId
 import no.nav.helse.sykepenger.avslagsdager.domain.Periode
 import no.nav.helse.sykepenger.avslagsdager.domain.Sykdomsdag
 import no.nav.helse.sykepenger.avslagsdager.domain.Utfall
-import no.nav.helse.sykepenger.avslagsdager.domain.Varsel
-import no.nav.helse.sykepenger.avslagsdager.domain.Varselkode
 import no.nav.helse.sykepenger.avslagsdager.domain.Vilkårskode
 import no.nav.helse.sykepenger.avslagsdager.domain.VurdertDag
 import no.nav.helse.sykepenger.avslagsdager.domain.Yrkesaktivitet
@@ -98,7 +96,6 @@ private data class GrunnlagsinnholdDto(
     val behov: BehovDto,
     val dagerMedOppgittUtlandsopphold: List<DagMedKilderDto>,
     val dagerTilVurdering: List<DagMedKilderDto>,
-    val varsler: List<VarselDto>,
     val vurderteDager: List<VurdertDagDto>,
     val avslagsdager: List<AvslagsdagDto>,
 )
@@ -131,12 +128,6 @@ private data class KildeDto(
     val søknadMeldingsreferanseId: UUID,
     val yrkesaktivitetstype: String,
     val organisasjonsnummer: String?,
-)
-
-private data class VarselDto(
-    val yrkesaktivitetstype: String,
-    val organisasjonsnummer: String?,
-    val varselkode: String,
 )
 
 private data class VurdertDagDto(
@@ -172,10 +163,6 @@ private fun Grunnlagsinnhold.tilDto() =
             ),
         dagerMedOppgittUtlandsopphold = dagerMedOppgittUtlandsopphold.map { it.tilDto() },
         dagerTilVurdering = dagerTilVurdering.map { it.tilDto() },
-        varsler =
-            varsler.map {
-                VarselDto(it.yrkesaktivitet.yrkesaktivitetstype, it.yrkesaktivitet.organisasjonsnummer, it.varselkode.name)
-            },
         vurderteDager =
             vurderteDager.map {
                 VurdertDagDto(it.vurderingId.value, it.vilkår.name, it.dato, it.utfall.name, it.vilkårskoder.map { kode -> kode.name })
@@ -209,10 +196,6 @@ private fun GrunnlagsinnholdDto.tilDomene() =
             ),
         dagerMedOppgittUtlandsopphold = dagerMedOppgittUtlandsopphold.map { it.tilDomene() },
         dagerTilVurdering = dagerTilVurdering.map { it.tilDomene() },
-        varsler =
-            varsler.map {
-                Varsel(Yrkesaktivitet(it.yrkesaktivitetstype, it.organisasjonsnummer), Varselkode.valueOf(it.varselkode))
-            },
         vurderteDager =
             vurderteDager.map {
                 VurdertDag(

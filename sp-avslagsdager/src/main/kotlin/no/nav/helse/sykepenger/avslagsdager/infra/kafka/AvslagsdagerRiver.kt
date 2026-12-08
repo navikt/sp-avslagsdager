@@ -17,7 +17,6 @@ import no.nav.helse.sykepenger.avslagsdager.domain.Dagtype
 import no.nav.helse.sykepenger.avslagsdager.domain.MeldingsreferanseId
 import no.nav.helse.sykepenger.avslagsdager.domain.Periode
 import no.nav.helse.sykepenger.avslagsdager.domain.Sykdomsdag
-import no.nav.helse.sykepenger.avslagsdager.domain.Varsel
 import no.nav.helse.sykepenger.avslagsdager.domain.Yrkesaktivitet
 import no.nav.helse.sykepenger.avslagsdager.domain.YrkesaktivitetIBehov
 import no.nav.helse.sykepenger.avslagsdager.rammeverk.rest.TransaksjonProvider
@@ -29,10 +28,10 @@ import tools.jackson.databind.JsonNode
 import java.util.UUID
 
 /**
- * Svarer Spleis med grunnlaget for løpende vilkår i beregningsperioden (ADR 0023): ID-en, avslagsdagene og varslene.
- * Appen svarer for alle personer, også dem uten vurderinger. Kan en søknad ikke hentes fra Spedisjon, får behovet ikke
- * svar, og Spleis spør på nytt ved neste påminnelse. Andre feil, som at databasen er nede, kastes videre, så meldingen
- * leses på nytt.
+ * Svarer Spleis med grunnlaget for løpende vilkår i beregningsperioden (ADR 0023): ID-en og avslagsdagene. Spesialist
+ * legger på varslene ut fra grunnlaget. Appen svarer for alle personer, også dem uten vurderinger. Kan en søknad ikke
+ * hentes fra Spedisjon, får behovet ikke svar, og Spleis spør på nytt ved neste påminnelse. Andre feil, som at
+ * databasen er nede, kastes videre, så meldingen leses på nytt.
  */
 internal class AvslagsdagerRiver(
     rapidsConnection: RapidsConnection,
@@ -88,7 +87,6 @@ internal class AvslagsdagerRiver(
                         mapOf(
                             "grunnlagForLøpendeVilkårId" to grunnlag.id.value,
                             "avslagsdager" to innhold.avslagsdager.map { it.tilLøsning() },
-                            "varsler" to innhold.varsler.map { it.tilLøsning() },
                         ),
                 )
             loggInfo(
@@ -133,11 +131,4 @@ private fun Avslagsdag.tilLøsning() =
         "dato" to dato,
         "vilkår" to vilkår.name,
         "vilkårskoder" to vilkårskoder.map { it.name },
-    )
-
-private fun Varsel.tilLøsning() =
-    mapOf(
-        "yrkesaktivitetstype" to yrkesaktivitet.yrkesaktivitetstype,
-        "organisasjonsnummer" to yrkesaktivitet.organisasjonsnummer,
-        "varselkode" to varselkode.name,
     )

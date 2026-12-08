@@ -11,7 +11,7 @@ import kotlin.test.assertSame
 
 internal class GrunnlagForLøpendeVilkårTest {
     @Test
-    fun `opphold i søknaden på en sykedag gir dag til vurdering og varsel`() {
+    fun `opphold i søknaden på en sykedag gir dag til vurdering`() {
         // Given
         val opphold = lagOppgittUtlandsopphold(a1, utlandsoppholdsperioder = listOf(Periode(5.jan, 6.jan)))
         val behov = lagBehov(lagYrkesaktivitet(a1, sykedager(1.jan, 31.jan), opphold))
@@ -24,11 +24,11 @@ internal class GrunnlagForLøpendeVilkårTest {
             listOf(DagMedKilder(5.jan, listOf(kilde(opphold))), DagMedKilder(6.jan, listOf(kilde(opphold)))),
             grunnlag.dagerTilVurdering,
         )
-        assertEquals(listOf(Varsel(a1, Varselkode.RV_SØ_8)), grunnlag.varsler)
+        assertEquals(listOf(a1), grunnlag.yrkesaktiviteterTilVurdering())
     }
 
     @Test
-    fun `opphold og ferie hos a1 gir dager til vurdering og varsel hos a2 og a3 som er syke`() {
+    fun `opphold og ferie hos a1 gir dager til vurdering for a2 og a3 som er syke`() {
         // Given
         val oppholdA1 = lagOppgittUtlandsopphold(a1, utlandsoppholdsperioder = listOf(Periode(5.jan, 6.jan)))
         val oppholdA2 = lagOppgittUtlandsopphold(a2, utlandsoppholdsperioder = emptyList())
@@ -46,7 +46,7 @@ internal class GrunnlagForLøpendeVilkårTest {
         // Then
         assertEquals(listOf(5.jan, 6.jan), grunnlag.dagerTilVurdering.map { it.dato })
         assertEquals(listOf(kilde(oppholdA1)), grunnlag.dagerTilVurdering.first().kilder)
-        assertEquals(listOf(Varsel(a2, Varselkode.RV_SØ_8), Varsel(a3, Varselkode.RV_SØ_8)), grunnlag.varsler)
+        assertEquals(listOf(a2, a3), grunnlag.yrkesaktiviteterTilVurdering())
     }
 
     @Test
@@ -64,7 +64,6 @@ internal class GrunnlagForLøpendeVilkårTest {
 
         // Then
         assertEquals(emptyList(), grunnlag.dagerTilVurdering)
-        assertEquals(emptyList(), grunnlag.varsler)
         assertEquals(
             listOf(DagMedKilder(5.jan, listOf(kilde(oppholdA1))), DagMedKilder(6.jan, listOf(kilde(oppholdA1)))),
             grunnlag.dagerMedOppgittUtlandsopphold,
@@ -87,7 +86,7 @@ internal class GrunnlagForLøpendeVilkårTest {
 
         // Then
         assertEquals(listOf(5.jan, 6.jan), grunnlag.dagerTilVurdering.map { it.dato })
-        assertEquals(listOf(Varsel(a1, Varselkode.RV_SØ_8), Varsel(a2, Varselkode.RV_SØ_8)), grunnlag.varsler)
+        assertEquals(listOf(a1, a2), grunnlag.yrkesaktiviteterTilVurdering())
     }
 
     @Test
@@ -155,7 +154,7 @@ internal class GrunnlagForLøpendeVilkårTest {
 
         // Then
         assertEquals(listOf(6.jan), grunnlag.dagerTilVurdering.map { it.dato })
-        assertEquals(listOf(Varsel(a1, Varselkode.RV_SØ_8), Varsel(a2, Varselkode.RV_SØ_8)), grunnlag.varsler)
+        assertEquals(listOf(a1, a2), grunnlag.yrkesaktiviteterTilVurdering())
         assertEquals(
             setOf(kilde(første), kilde(ny)),
             grunnlag.dagerMedOppgittUtlandsopphold
@@ -178,7 +177,6 @@ internal class GrunnlagForLøpendeVilkårTest {
         // Then
         assertEquals(emptyList(), grunnlag.dagerMedOppgittUtlandsopphold)
         assertEquals(emptyList(), grunnlag.dagerTilVurdering)
-        assertEquals(emptyList(), grunnlag.varsler)
     }
 
     @Test
@@ -363,6 +361,8 @@ internal class GrunnlagForLøpendeVilkårTest {
         oppgittUtlandsopphold: List<OppgittUtlandsopphold>,
         vurderinger: List<Oppholdskravvurdering> = emptyList(),
     ) = GrunnlagForLøpendeVilkår.forBehov(behov, oppgittUtlandsopphold, vurderinger, siste = null).innhold
+
+    private fun Grunnlagsinnhold.yrkesaktiviteterTilVurdering() = dagerTilVurderingMedYrkesaktiviteter().flatMap { it.yrkesaktiviteterTilVurdering }.distinct()
 
     private companion object {
         val FØDSELSNUMMER = lagIdentitetsnummer()

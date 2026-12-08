@@ -1,6 +1,7 @@
 package no.nav.helse.sykepenger.avslagsdager.infra.kafka
 
 import com.github.navikt.tbd_libs.rapids_and_rivers.test_support.TestRapid
+import no.nav.helse.sykepenger.avslagsdager.domain.GrunnlagForLøpendeVilkårId
 import no.nav.helse.sykepenger.avslagsdager.domain.Oppholdskravvurdering
 import no.nav.helse.sykepenger.avslagsdager.domain.OppholdskravvurderingResultat
 import no.nav.helse.sykepenger.avslagsdager.domain.Periode
@@ -26,7 +27,7 @@ internal class AvslagsdagerRiverTest : DatabaseTest() {
     private val rapid = TestRapid().apply { AvslagsdagerRiver(this, Database.transaksjonProvider, spedisjon.søknadsoppslag) }
 
     @Test
-    fun `en person uten vurderinger i perioden får tomme lister`() {
+    fun `en person uten vurderinger i perioden får ingen avslagsdager`() {
         // When
         rapid.sendTestMessage(behov(fom = 1.jan, tom = 31.jan), FØDSELSNUMMER)
 
@@ -35,7 +36,6 @@ internal class AvslagsdagerRiverTest : DatabaseTest() {
         assertEquals(FØDSELSNUMMER, rapid.inspektør.key(0))
         val løsning = løsning()
         assertEquals(emptyList(), løsning.avslagsdager())
-        assertEquals(emptyList(), løsning.varsler())
     }
 
     @Test
@@ -54,7 +54,7 @@ internal class AvslagsdagerRiverTest : DatabaseTest() {
     }
 
     @Test
-    fun `løsningen har grunnlagForLøpendeVilkårId, avslagsdager og varsler`() {
+    fun `løsningen har grunnlagForLøpendeVilkårId og avslagsdager`() {
         // Given
         lagre(ikkeOppfylt, dager = listOf(5.jan))
 
@@ -63,7 +63,7 @@ internal class AvslagsdagerRiverTest : DatabaseTest() {
 
         // Then
         assertEquals(
-            listOf("grunnlagForLøpendeVilkårId", "avslagsdager", "varsler"),
+            listOf("grunnlagForLøpendeVilkårId", "avslagsdager"),
             løsning()
                 .propertyNames()
                 .toList(),
@@ -86,7 +86,7 @@ internal class AvslagsdagerRiverTest : DatabaseTest() {
     }
 
     @Test
-    fun `opphold og ferie hos a1 gir varsel hos a2 og a3 som er syke, og grunnlaget lagres`() {
+    fun `opphold og ferie hos a1 gir dager til vurdering i grunnlaget som lagres`() {
         // Given
         val søknadA1 = spedisjon.sendtSøknad(FØDSELSNUMMER, utlandsopphold = listOf(Periode(5.jan, 6.jan)), ferie = listOf(Periode(5.jan, 6.jan)))
         val søknadA2 = spedisjon.sendtSøknad(FØDSELSNUMMER)
@@ -103,7 +103,6 @@ internal class AvslagsdagerRiverTest : DatabaseTest() {
 
         // Then
         val løsning = løsning()
-        assertEquals(listOf(A2, A3), løsning.varsler())
         assertEquals(emptyList(), løsning.avslagsdager())
         val grunnlag = checkNotNull(transaksjon { it.grunnlagForLøpendeVilkår.finnSiste(FØDSELSNUMMER, Periode(1.jan, 31.jan)) })
         assertEquals(UUID.fromString(løsning.path("grunnlagForLøpendeVilkårId").asString()), grunnlag.id.value)
@@ -112,7 +111,7 @@ internal class AvslagsdagerRiverTest : DatabaseTest() {
     }
 
     @Test
-    fun `en dag som allerede er vurdert, gir ikke varsel, men avslagsdag`() {
+    fun `en dag som allerede er vurdert, gir avslagsdag`() {
         // Given
         lagre(ikkeOppfylt, dager = listOf(5.jan, 6.jan))
         val søknad = spedisjon.sendtSøknad(FØDSELSNUMMER, utlandsopphold = listOf(Periode(5.jan, 6.jan)))
@@ -122,7 +121,6 @@ internal class AvslagsdagerRiverTest : DatabaseTest() {
 
         // Then
         val løsning = løsning()
-        assertEquals(emptyList(), løsning.varsler())
         assertEquals(
             listOf(AvslagsdagJson("2026-01-05", VILKÅRSKODER_IKKE_OPPFYLT), AvslagsdagJson("2026-01-06", VILKÅRSKODER_IKKE_OPPFYLT)),
             løsning.avslagsdager(),
@@ -140,14 +138,9 @@ internal class AvslagsdagerRiverTest : DatabaseTest() {
 
         // Then
         assertEquals(listOf(søknad.meldingsreferanseId), spedisjon.oppslag)
-        assertEquals(
-            listOf(A1),
-            rapid.inspektør
-                .message(1)
-                .path("@løsning")
-                .path("Avslagsdager")
-                .varsler(),
-        )
+        val grunnlagId = GrunnlagForLøpendeVilkårId(UUID.fromString(grunnlagForLøpendeVilkårId(1)))
+        val grunnlag = checkNotNull(transaksjon { it.grunnlagForLøpendeVilkår.finnOrNull(grunnlagId) })
+        assertEquals(listOf(5.jan, 6.jan), grunnlag.innhold.dagerTilVurdering.map { it.dato })
     }
 
     @Test
@@ -162,22 +155,6 @@ internal class AvslagsdagerRiverTest : DatabaseTest() {
         // Then
         assertEquals(0, rapid.inspektør.size)
         assertNull(transaksjon { it.grunnlagForLøpendeVilkår.finnSiste(FØDSELSNUMMER, Periode(1.jan, 31.jan)) })
-    }
-
-    @Test
-    fun `en korrigerende søknad uten opphold fjerner varselet`() {
-        // Given
-        val original = spedisjon.sendtSøknad(FØDSELSNUMMER, utlandsopphold = listOf(Periode(5.jan, 6.jan)))
-        val korrigering = spedisjon.sendtSøknad(FØDSELSNUMMER, korrigerer = original)
-
-        // When
-        rapid.sendTestMessage(behov(yrkesaktivitet(A1, sykedager(1.jan, 31.jan), original, korrigering)))
-
-        // Then
-        assertEquals(
-            emptyList(),
-            løsning().varsler(),
-        )
     }
 
     @Test
@@ -288,13 +265,6 @@ internal class AvslagsdagerRiverTest : DatabaseTest() {
             .path("Avslagsdager")
 
     private fun grunnlagForLøpendeVilkårId(indeks: Int) = løsning(indeks).path("grunnlagForLøpendeVilkårId").asString()
-
-    private fun JsonNode.varsler() =
-        path("varsler").values().map { varsel ->
-            assertEquals("RV_SØ_8", varsel.path("varselkode").asString())
-            assertEquals("ARBEIDSTAKER", varsel.path("yrkesaktivitetstype").asString())
-            varsel.path("organisasjonsnummer").asString()
-        }
 
     private data class AvslagsdagJson(
         val dato: String,

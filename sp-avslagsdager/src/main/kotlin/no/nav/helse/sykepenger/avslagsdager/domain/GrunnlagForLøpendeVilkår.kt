@@ -31,15 +31,6 @@ internal data class Avslagsdag(
     val vilkårskoder: List<Vilkårskode>,
 )
 
-internal enum class Varselkode {
-    RV_SØ_8,
-}
-
-internal data class Varsel(
-    val yrkesaktivitet: Yrkesaktivitet,
-    val varselkode: Varselkode,
-)
-
 /**
  * En dag til vurdering med yrkesaktivitetene dagen er til vurdering for, altså de som har dagen som sykedag,
  * arbeidsgiverdag eller foreldet sykedag.
@@ -55,7 +46,6 @@ internal data class Grunnlagsinnhold(
     val behov: Avslagsdagerbehov,
     val dagerMedOppgittUtlandsopphold: List<DagMedKilder>,
     val dagerTilVurdering: List<DagMedKilder>,
-    val varsler: List<Varsel>,
     val vurderteDager: List<VurdertDag>,
     val avslagsdager: List<Avslagsdag>,
 ) {
@@ -105,16 +95,12 @@ internal class GrunnlagForLøpendeVilkår private constructor(
                 dagerMedOpphold.filter { dag ->
                     dag.dato !in gjeldendeVurderinger && behov.harDagMedRettTilSykepenger(dag.dato)
                 }
-            val varsler =
-                behov.yrkesaktiviteter
-                    .filter { yrkesaktivitet -> dagerTilVurdering.any { yrkesaktivitet.harRettTilSykepenger(it.dato) } }
-                    .map { Varsel(it.yrkesaktivitet, Varselkode.RV_SØ_8) }
             val vurderteDager = gjeldendeVurderinger.map { (dato, vurdering) -> vurdering.vurdertDag(dato) }
             val avslagsdager =
                 vurderteDager
                     .filter { it.utfall == Utfall.IkkeOppfylt }
                     .map { Avslagsdag(dato = it.dato, vilkår = it.vilkår, vilkårskoder = it.vilkårskoder) }
-            return Grunnlagsinnhold(behov, dagerMedOpphold, dagerTilVurdering, varsler, vurderteDager, avslagsdager)
+            return Grunnlagsinnhold(behov, dagerMedOpphold, dagerTilVurdering, vurderteDager, avslagsdager)
         }
     }
 }
