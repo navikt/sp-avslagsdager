@@ -35,4 +35,6 @@ internal data class Avslagsdagerbehov(
     val yrkesaktiviteter: List<YrkesaktivitetIBehov>,
 ) {
     fun harDagMedRettTilSykepenger(dato: LocalDate) = yrkesaktiviteter.any { it.harRettTilSykepenger(dato) }
+
+    fun yrkesaktiviteterTilVurdering(dato: LocalDate) = yrkesaktiviteter.filter { it.harRettTilSykepenger(dato) }.map { it.yrkesaktivitet }
 }

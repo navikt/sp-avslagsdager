@@ -105,6 +105,7 @@ class GetGrunnlagForLøpendeVilkårBehandlerTest {
             assertEquals(HttpStatusCode.OK, response.status)
             val a1Kilde = """{ "søknadMeldingsreferanseId": "$søknadA1", "yrkesaktivitetstype": "ARBEIDSTAKER", "organisasjonsnummer": "987654321" }"""
             val selvstendigKilde = """{ "søknadMeldingsreferanseId": "$søknadSelvstendig", "yrkesaktivitetstype": "SELVSTENDIG", "organisasjonsnummer": null }"""
+            val tilVurdering = """[{ "yrkesaktivitetstype": "ARBEIDSTAKER", "organisasjonsnummer": "987654321" }, { "yrkesaktivitetstype": "SELVSTENDIG", "organisasjonsnummer": null }]"""
             assertJson(
                 """
                 {
@@ -117,9 +118,9 @@ class GetGrunnlagForLøpendeVilkårBehandlerTest {
                     { "dato": "2026-01-06", "kilder": [$selvstendigKilde] }
                   ],
                   "dagerTilVurdering": [
-                    { "dato": "2026-01-04", "kilder": [$a1Kilde] },
-                    { "dato": "2026-01-05", "kilder": [$a1Kilde, $selvstendigKilde] },
-                    { "dato": "2026-01-06", "kilder": [$selvstendigKilde] }
+                    { "dato": "2026-01-04", "kilder": [$a1Kilde], "yrkesaktiviteterTilVurdering": $tilVurdering },
+                    { "dato": "2026-01-05", "kilder": [$a1Kilde, $selvstendigKilde], "yrkesaktiviteterTilVurdering": $tilVurdering },
+                    { "dato": "2026-01-06", "kilder": [$selvstendigKilde], "yrkesaktiviteterTilVurdering": $tilVurdering }
                   ],
                   "vurderteDager": [
                     { "dato": "2026-01-03", "vilkår": "OPPHOLDSKRAV", "vurderingId": "${avslag.id}", "utfall": "IkkeOppfylt" }

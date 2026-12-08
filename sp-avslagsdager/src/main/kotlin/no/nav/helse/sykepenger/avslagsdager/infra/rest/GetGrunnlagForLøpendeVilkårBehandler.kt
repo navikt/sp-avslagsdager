@@ -2,9 +2,11 @@ package no.nav.helse.sykepenger.avslagsdager.infra.rest
 
 import com.github.navikt.tbd_libs.personpseudoid.PersonPseudoId
 import no.nav.helse.sykepenger.avslagsdager.application.Transaksjonskontekst
+import no.nav.helse.sykepenger.avslagsdager.application.finnForPerson
 import no.nav.helse.sykepenger.avslagsdager.domain.DagMedKilder
 import no.nav.helse.sykepenger.avslagsdager.domain.GrunnlagForLøpendeVilkår
 import no.nav.helse.sykepenger.avslagsdager.domain.GrunnlagForLøpendeVilkårId
+import no.nav.helse.sykepenger.avslagsdager.domain.Kilde
 import no.nav.helse.sykepenger.avslagsdager.domain.LøpendeVilkår
 import no.nav.helse.sykepenger.avslagsdager.domain.Utfall
 import no.nav.helse.sykepenger.avslagsdager.rammeverk.rest.GetBehandler
@@ -49,11 +51,10 @@ internal class GetGrunnlagForLøpendeVilkårBehandler(
                 runCatching { UUID.fromString(resource.grunnlagForLøpendeVilkårId) }.getOrNull()
                     ?: return@medPerson ikkeFunnet
 
-            // Tilgangen er sjekket mot personen i URL-en, så et grunnlag for en annen person skal se ut som at det ikke finnes
+            // Tilgangen er sjekket mot personen i URL-en
             val grunnlag =
                 kallKontekst.transaksjon.grunnlagForLøpendeVilkår
-                    .finnOrNull(GrunnlagForLøpendeVilkårId(id))
-                    ?.takeIf { it.innhold.behov.fødselsnummer == identitetsnummer.value }
+                    .finnForPerson(GrunnlagForLøpendeVilkårId(id), identitetsnummer.value)
                     ?: return@medPerson ikkeFunnet
 
             RestResponse.ok(grunnlag.tilResponse())
@@ -66,24 +67,27 @@ private fun GrunnlagForLøpendeVilkår.tilResponse() =
         grunnlagForLøpendeVilkårId = id.value,
         periode = ApiPeriode(fom = innhold.behov.periode.fom, tom = innhold.behov.periode.tom),
         dagerMedOppgittUtlandsopphold = innhold.dagerMedOppgittUtlandsopphold.map { it.tilApi() },
-        dagerTilVurdering = innhold.dagerTilVurdering.map { it.tilApi() },
+        dagerTilVurdering =
+            innhold.dagerTilVurderingMedYrkesaktiviteter().map { dag ->
+                ApiDagTilVurdering(
+                    dato = dag.dato,
+                    kilder = dag.kilder.map { it.tilApi() },
+                    yrkesaktiviteterTilVurdering = dag.yrkesaktiviteterTilVurdering.map { ApiYrkesaktivitet(it.yrkesaktivitetstype, it.organisasjonsnummer) },
+                )
+            },
         vurderteDager =
             innhold.vurderteDager.map {
                 ApiVurdertDag(dato = it.dato, vilkår = it.vilkår.tilApi(), vurderingId = it.vurderingId.value, utfall = it.utfall.tilApi())
             },
     )
 
-private fun DagMedKilder.tilApi() =
-    ApiDagMedKilder(
-        dato = dato,
-        kilder =
-            kilder.map {
-                ApiKilde(
-                    søknadMeldingsreferanseId = it.søknadMeldingsreferanseId.value,
-                    yrkesaktivitetstype = it.yrkesaktivitet.yrkesaktivitetstype,
-                    organisasjonsnummer = it.yrkesaktivitet.organisasjonsnummer,
-                )
-            },
+private fun DagMedKilder.tilApi() = ApiDagMedKilder(dato = dato, kilder = kilder.map { it.tilApi() })
+
+private fun Kilde.tilApi() =
+    ApiKilde(
+        søknadMeldingsreferanseId = søknadMeldingsreferanseId.value,
+        yrkesaktivitetstype = yrkesaktivitet.yrkesaktivitetstype,
+        organisasjonsnummer = yrkesaktivitet.organisasjonsnummer,
     )
 
 private fun LøpendeVilkår.tilApi() =

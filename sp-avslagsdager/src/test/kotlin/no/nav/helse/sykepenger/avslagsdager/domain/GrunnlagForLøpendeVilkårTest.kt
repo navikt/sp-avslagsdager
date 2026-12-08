@@ -91,6 +91,41 @@ internal class GrunnlagForLøpendeVilkårTest {
     }
 
     @Test
+    fun `bare yrkesaktiviteten med sykedag er til vurdering, ikke den med ferie`() {
+        // Given
+        val opphold = lagOppgittUtlandsopphold(a1, utlandsoppholdsperioder = listOf(Periode(5.jan, 5.jan)))
+        val behov =
+            lagBehov(
+                lagYrkesaktivitet(a1, dager(5.jan, 5.jan, "FERIEDAG"), opphold),
+                lagYrkesaktivitet(a2, sykedager(5.jan, 5.jan)),
+            )
+
+        // When
+        val grunnlag = utled(behov, listOf(opphold))
+
+        // Then
+        assertEquals(listOf(DagTilVurdering(5.jan, listOf(kilde(opphold)), listOf(a2))), grunnlag.dagerTilVurderingMedYrkesaktiviteter())
+    }
+
+    @Test
+    fun `yrkesaktiviteter med arbeidsgiverdag eller foreldet sykedag er til vurdering`() {
+        // Given
+        val opphold = lagOppgittUtlandsopphold(a1, utlandsoppholdsperioder = listOf(Periode(5.jan, 5.jan)))
+        val behov =
+            lagBehov(
+                lagYrkesaktivitet(a1, dager(5.jan, 5.jan, "ARBEIDSGIVERDAG"), opphold),
+                lagYrkesaktivitet(a2, dager(5.jan, 5.jan, "FORELDET_SYKEDAG")),
+                lagYrkesaktivitet(a3, dager(5.jan, 5.jan, "ARBEIDSDAG")),
+            )
+
+        // When
+        val grunnlag = utled(behov, listOf(opphold))
+
+        // Then
+        assertEquals(listOf(DagTilVurdering(5.jan, listOf(kilde(opphold)), listOf(a1, a2))), grunnlag.dagerTilVurderingMedYrkesaktiviteter())
+    }
+
+    @Test
     fun `opphold utenfor beregningsperioden er ikke med`() {
         // Given
         val opphold = lagOppgittUtlandsopphold(a1, utlandsoppholdsperioder = listOf(Periode(30.jan, 2.feb)))

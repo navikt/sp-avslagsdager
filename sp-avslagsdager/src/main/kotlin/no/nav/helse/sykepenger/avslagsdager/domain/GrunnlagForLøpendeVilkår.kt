@@ -40,6 +40,16 @@ internal data class Varsel(
     val varselkode: Varselkode,
 )
 
+/**
+ * En dag til vurdering med yrkesaktivitetene dagen er til vurdering for, altså de som har dagen som sykedag,
+ * arbeidsgiverdag eller foreldet sykedag.
+ */
+internal data class DagTilVurdering(
+    val dato: LocalDate,
+    val kilder: List<Kilde>,
+    val yrkesaktiviteterTilVurdering: List<Yrkesaktivitet>,
+)
+
 /** Alt i grunnlaget unntatt ID-en. To grunnlag med samme innhold bygger på det samme. */
 internal data class Grunnlagsinnhold(
     val behov: Avslagsdagerbehov,
@@ -48,7 +58,10 @@ internal data class Grunnlagsinnhold(
     val varsler: List<Varsel>,
     val vurderteDager: List<VurdertDag>,
     val avslagsdager: List<Avslagsdag>,
-)
+) {
+    // Utledes fra sykdomstidslinjene i behovet, så også grunnlag som er lagret før feltet fantes, har det
+    fun dagerTilVurderingMedYrkesaktiviteter() = dagerTilVurdering.map { DagTilVurdering(it.dato, it.kilder, behov.yrkesaktiviteterTilVurdering(it.dato)) }
+}
 
 /**
  * Svaret på behovet `Avslagsdager`, sammen med behovet det bygde på (ADR 0023). Et grunnlag endres aldri. Gir et nytt

@@ -20,6 +20,7 @@ import no.nav.helse.sykepenger.avslagsdager.application.Søknadsoppslag
 import no.nav.helse.sykepenger.avslagsdager.application.Transaksjonskontekst
 import no.nav.helse.sykepenger.avslagsdager.infra.db.PostgresTransaksjonProvider
 import no.nav.helse.sykepenger.avslagsdager.infra.kafka.AvslagsdagerRiver
+import no.nav.helse.sykepenger.avslagsdager.infra.kafka.GrunnlagForLøpendeVilkårRiver
 import no.nav.helse.sykepenger.avslagsdager.infra.rest.GetGrunnlagForLøpendeVilkårBehandler
 import no.nav.helse.sykepenger.avslagsdager.infra.rest.GetSaksbehandlerhandlingVisningBehandler
 import no.nav.helse.sykepenger.avslagsdager.infra.rest.PostOppholdskravvurderingBehandler
@@ -135,6 +136,7 @@ internal fun launchApplication(
             register(NaisLeaderElectionStatusListener(leaderElection))
             register(OutboxPubliseringsjobb(dataSource, this, leaderElection))
             AvslagsdagerRiver(this, transaksjonProvider, søknadsoppslag)
+            GrunnlagForLøpendeVilkårRiver(this, transaksjonProvider)
         }.start()
 }
 

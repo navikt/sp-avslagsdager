@@ -12,8 +12,21 @@ internal data class ApiGrunnlagForLøpendeVilkårResponse(
     val grunnlagForLøpendeVilkårId: UUID,
     val periode: ApiPeriode,
     val dagerMedOppgittUtlandsopphold: List<ApiDagMedKilder>,
-    val dagerTilVurdering: List<ApiDagMedKilder>,
+    val dagerTilVurdering: List<ApiDagTilVurdering>,
     val vurderteDager: List<ApiVurdertDag>,
+)
+
+@Serializable
+internal data class ApiDagTilVurdering(
+    val dato: LocalDate,
+    val kilder: List<ApiKilde>,
+    val yrkesaktiviteterTilVurdering: List<ApiYrkesaktivitet>,
+)
+
+@Serializable
+internal data class ApiYrkesaktivitet(
+    val yrkesaktivitetstype: String,
+    val organisasjonsnummer: String?,
 )
 
 @Serializable
