@@ -1,7 +1,10 @@
 package no.nav.helse.sykepenger.avslagsdager.infra.kafka
 
 import com.github.navikt.tbd_libs.rapids_and_rivers.test_support.TestRapid
+import no.nav.helse.sykepenger.avslagsdager.domain.Oppholdskravvurdering
+import no.nav.helse.sykepenger.avslagsdager.domain.OppholdskravvurderingResultat
 import no.nav.helse.sykepenger.avslagsdager.domain.Periode
+import no.nav.helse.sykepenger.avslagsdager.domain.SvarPåOppholdskrav
 import no.nav.helse.sykepenger.avslagsdager.infra.db.Database
 import no.nav.helse.sykepenger.avslagsdager.infra.db.DatabaseTest
 import no.nav.helse.sykepenger.avslagsdager.infra.spedisjon.FakeSpedisjon
@@ -9,6 +12,7 @@ import no.nav.sykepenger.libs.testing.testdata.lagIdentitetsnummer
 import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Test
 import tools.jackson.module.kotlin.jacksonObjectMapper
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -49,6 +53,40 @@ internal class GrunnlagForLøpendeVilkårRiverTest : DatabaseTest() {
                 {
                   "dagerTilVurdering": [
                     { "dato": "2026-01-05", "yrkesaktiviteterTilVurdering": [{ "yrkesaktivitetstype": "ARBEIDSTAKER", "organisasjonsnummer": "$A2" }] }
+                  ],
+                  "vurderteDager": []
+                }
+                """,
+            ),
+            løsning,
+        )
+    }
+
+    @Test
+    fun `de vurderte dagene har yrkesaktivitetene dagen ville vært til vurdering for`() {
+        // Given
+        val søknadA1 = spedisjon.sendtSøknad(FØDSELSNUMMER, utlandsopphold = listOf(Periode(5.jan, 6.jan)))
+        lagreOppfyltVurdering(dager = listOf(5.jan))
+        val id = grunnlagFraSpleis(yrkesaktivitet(A1, sykedager(1.jan, 31.jan), søknadA1))
+
+        // When
+        rapid.sendTestMessage(behov(id))
+
+        // Then
+        val løsning =
+            rapid.inspektør
+                .message(1)
+                .path("@løsning")
+                .path("GrunnlagForLøpendeVilkår")
+        assertEquals(
+            jacksonObjectMapper().readTree(
+                """
+                {
+                  "dagerTilVurdering": [
+                    { "dato": "2026-01-06", "yrkesaktiviteterTilVurdering": [{ "yrkesaktivitetstype": "ARBEIDSTAKER", "organisasjonsnummer": "$A1" }] }
+                  ],
+                  "vurderteDager": [
+                    { "dato": "2026-01-05", "yrkesaktiviteter": [{ "yrkesaktivitetstype": "ARBEIDSTAKER", "organisasjonsnummer": "$A1" }] }
                   ]
                 }
                 """,
@@ -89,6 +127,21 @@ internal class GrunnlagForLøpendeVilkårRiverTest : DatabaseTest() {
 
         // Then
         assertEquals(1, rapid.inspektør.size)
+    }
+
+    private fun lagreOppfyltVurdering(dager: List<LocalDate>) {
+        val resultat =
+            Oppholdskravvurdering.vurder(
+                fødselsnummer = FØDSELSNUMMER,
+                behandlingId = UUID.randomUUID(),
+                dager = dager,
+                svar = SvarPåOppholdskrav(eøsBorger = true, oppholdIGodkjentOmråde = true, unntakAndreLedd = null, godkjentOppholdInntilFireUker = null),
+                fritekstbegrunnelse = "Begrunnelse",
+                journalpostId = emptyList(),
+                saksbehandlerIdent = "A123456",
+                vurdertTidspunkt = Instant.parse("2026-01-10T12:00:00Z"),
+            )
+        transaksjon { it.oppholdskravvurderinger.lagre((resultat as OppholdskravvurderingResultat.Vurdert).vurdering) }
     }
 
     private fun grunnlagFraSpleis(vararg yrkesaktiviteter: Map<String, Any>): String {

@@ -8,8 +8,8 @@ import com.github.navikt.tbd_libs.rapids_and_rivers_api.RapidsConnection
 import io.micrometer.core.instrument.MeterRegistry
 import no.nav.helse.sykepenger.avslagsdager.application.Transaksjonskontekst
 import no.nav.helse.sykepenger.avslagsdager.application.finnForPerson
-import no.nav.helse.sykepenger.avslagsdager.domain.DagTilVurdering
 import no.nav.helse.sykepenger.avslagsdager.domain.GrunnlagForLøpendeVilkårId
+import no.nav.helse.sykepenger.avslagsdager.domain.Yrkesaktivitet
 import no.nav.helse.sykepenger.avslagsdager.rammeverk.rest.TransaksjonProvider
 import no.nav.sykepenger.libs.logging.MdcKey
 import no.nav.sykepenger.libs.logging.loggError
@@ -18,8 +18,9 @@ import no.nav.sykepenger.libs.logging.medMdc
 import java.util.UUID
 
 /**
- * Svarer Spesialist med dagene til vurdering i et grunnlag for løpende vilkår, og hvilke yrkesaktiviteter hver dag er
- * til vurdering for. Spesialist bruker svaret i automatiseringen, der den ikke har et saksbehandlertoken til REST-API-et.
+ * Svarer Spesialist med dagene til vurdering og de vurderte dagene i et grunnlag for løpende vilkår, og hvilke
+ * yrkesaktiviteter hver dag er eller var til vurdering for. Spesialist bruker svaret i automatiseringen, der den ikke
+ * har et saksbehandlertoken til REST-API-et.
  * Et ukjent grunnlag, eller et grunnlag for en annen person, får ikke svar.
  */
 internal class GrunnlagForLøpendeVilkårRiver(
@@ -60,11 +61,20 @@ internal class GrunnlagForLøpendeVilkårRiver(
             }
 
             val dagerTilVurdering = grunnlag.innhold.dagerTilVurderingMedYrkesaktiviteter()
-            packet["@løsning"] = mapOf(BEHOV to mapOf("dagerTilVurdering" to dagerTilVurdering.map { it.tilLøsning() }))
+            val vurderteDager = grunnlag.innhold.vurderteDagerMedYrkesaktiviteter()
+            packet["@løsning"] =
+                mapOf(
+                    BEHOV to
+                        mapOf(
+                            "dagerTilVurdering" to dagerTilVurdering.map { mapOf("dato" to it.dato, "yrkesaktiviteterTilVurdering" to it.yrkesaktiviteterTilVurdering.tilLøsning()) },
+                            "vurderteDager" to vurderteDager.map { mapOf("dato" to it.dato, "yrkesaktiviteter" to it.yrkesaktiviteterTilVurdering.tilLøsning()) },
+                        ),
+                )
             loggInfo(
                 "Svarer på behov for $BEHOV",
                 "grunnlagForLøpendeVilkårId" to id.toString(),
                 "antallDagerTilVurdering" to dagerTilVurdering.size.toString(),
+                "antallVurderteDager" to vurderteDager.size.toString(),
             )
             context.publish(fødselsnummer, packet.toJson())
         }
@@ -76,11 +86,4 @@ internal class GrunnlagForLøpendeVilkårRiver(
     }
 }
 
-private fun DagTilVurdering.tilLøsning() =
-    mapOf(
-        "dato" to dato,
-        "yrkesaktiviteterTilVurdering" to
-            yrkesaktiviteterTilVurdering.map {
-                mapOf("yrkesaktivitetstype" to it.yrkesaktivitetstype, "organisasjonsnummer" to it.organisasjonsnummer)
-            },
-    )
+private fun List<Yrkesaktivitet>.tilLøsning() = map { mapOf("yrkesaktivitetstype" to it.yrkesaktivitetstype, "organisasjonsnummer" to it.organisasjonsnummer) }

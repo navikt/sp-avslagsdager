@@ -356,6 +356,43 @@ internal class GrunnlagForLøpendeVilkårTest {
         assertEquals(endretBehov, grunnlag.innhold.behov)
     }
 
+    @Test
+    fun `en vurdert dag med oppgitt opphold har yrkesaktivitetene den ville vært til vurdering for`() {
+        // Given
+        val vurdering = lagVurdering(listOf(5.jan), oppfylt = true)
+        val opphold = lagOppgittUtlandsopphold(a1, utlandsoppholdsperioder = listOf(Periode(5.jan, 6.jan)))
+        val behov =
+            lagBehov(
+                lagYrkesaktivitet(a1, sykedager(1.jan, 31.jan), opphold),
+                lagYrkesaktivitet(a2, dager(1.jan, 31.jan, "FERIEDAG")),
+            )
+
+        // When
+        val grunnlag = utled(behov, listOf(opphold), listOf(vurdering))
+
+        // Then
+        assertEquals(
+            listOf(DagTilVurdering(5.jan, listOf(kilde(opphold)), listOf(a1))),
+            grunnlag.vurderteDagerMedYrkesaktiviteter(),
+        )
+    }
+
+    @Test
+    fun `en vurdert dag uten oppgitt opphold etter en korrigering er ikke med blant de vurderte dagene med yrkesaktiviteter`() {
+        // Given
+        val vurdering = lagVurdering(listOf(5.jan), oppfylt = true)
+        val original = lagOppgittUtlandsopphold(a1, utlandsoppholdsperioder = listOf(Periode(5.jan, 6.jan)))
+        val korrigering = lagOppgittUtlandsopphold(a1, utlandsoppholdsperioder = emptyList(), korrigerer = original.søknadId)
+        val behov = lagBehov(lagYrkesaktivitet(a1, sykedager(1.jan, 31.jan), original, korrigering))
+
+        // When
+        val grunnlag = utled(behov, listOf(original, korrigering), listOf(vurdering))
+
+        // Then
+        assertEquals(listOf(5.jan), grunnlag.vurderteDager.map { it.dato })
+        assertEquals(emptyList(), grunnlag.vurderteDagerMedYrkesaktiviteter())
+    }
+
     private fun utled(
         behov: Avslagsdagerbehov,
         oppgittUtlandsopphold: List<OppgittUtlandsopphold>,

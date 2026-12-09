@@ -50,7 +50,15 @@ internal data class Grunnlagsinnhold(
     val avslagsdager: List<Avslagsdag>,
 ) {
     // Utledes fra sykdomstidslinjene i behovet, så også grunnlag som er lagret før feltet fantes, har det
-    fun dagerTilVurderingMedYrkesaktiviteter() = dagerTilVurdering.map { DagTilVurdering(it.dato, it.kilder, behov.yrkesaktiviteterTilVurdering(it.dato)) }
+    fun dagerTilVurderingMedYrkesaktiviteter() = dagerTilVurdering.map { it.medYrkesaktiviteter() }
+
+    // Dagene som ville vært til vurdering uten en gjeldende vurdering. Spesialist lar RV_SØ_8 ligge på periodene med dem.
+    fun vurderteDagerMedYrkesaktiviteter() =
+        dagerMedOppgittUtlandsopphold
+            .filter { dag -> vurderteDager.any { it.dato == dag.dato } && behov.harDagMedRettTilSykepenger(dag.dato) }
+            .map { it.medYrkesaktiviteter() }
+
+    private fun DagMedKilder.medYrkesaktiviteter() = DagTilVurdering(dato, kilder, behov.yrkesaktiviteterTilVurdering(dato))
 }
 
 /**
