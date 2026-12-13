@@ -98,7 +98,7 @@ internal class PostgresGrunnlagForLøpendeVilkårRepositoryTest : DatabaseTest()
         assertNull(transaksjon { it.grunnlagForLøpendeVilkår.finnSiste(FØDSELSNUMMER, PERIODE) })
     }
 
-    // Grunnlag lagret før navikt/sas-issues#582 har varslene som sp-avslagsdager sendte i løsningen
+    // Grunnlag lagret før navikt/sp-sas-issues#582 har varslene som sp-avslagsdager sendte i løsningen
     private fun medVarsler(id: GrunnlagForLøpendeVilkårId) {
         @Language("PostgreSQL")
         val sql = """update grunnlag_for_lopende_vilkar set grunnlag = grunnlag || cast(:varsler as jsonb) where id = :id"""
