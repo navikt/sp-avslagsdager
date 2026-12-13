@@ -3,7 +3,7 @@ flyway = "13.13.0"
 # Må følge Kotlin-versjonen som no.nav.sykepenger.gradle-plugins.kotlin-pluginen bruker
 kotlin = "2.5.0"
 kotlinx-serialization-json = "1.13.0"
-tbd-libs = "20261210.0930"
+tbd-libs = "20261213.0952"
 sykepengerGradlePlugins = "20261213.1315"
 sp-libs = "20261213.1335"
 smiley4-ktor-openapi-tools = "5.7.0"
